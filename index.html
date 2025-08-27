@@ -61,6 +61,7 @@
                     <button id="showBentBtn" class="px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors">Show Bent</button>
                     <button id="showFlatBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors">Show Flat</button>
                     <button id="flipBtn" class="px-4 py-2 bg-gray-700 text-white rounded-lg shadow-md hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-opacity-50 transition-colors">Flip U-Bend</button>
+                    <button id="exportBtn" class="px-4 py-2 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-colors">Export Results</button>
                 </div>
             </div>
 
@@ -157,6 +158,7 @@
         const showBentBtn = document.getElementById('showBentBtn');
         const showFlatBtn = document.getElementById('showFlatBtn');
         const flipBtn = document.getElementById('flipBtn');
+        const exportBtn = document.getElementById('exportBtn');
 
         // --- THREE.js Setup ---
         let scene, camera, renderer, controls;
@@ -246,7 +248,6 @@
             const extrudeSettings = { depth: PART_DEPTH, bevelEnabled: false };
             const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
             
-            // --- Assign vertex colors for the front face ---
             const positions = geometry.attributes.position;
             const vertexCount = positions.count;
             const itemSize = 3;
@@ -269,14 +270,14 @@
                 const z = positions.getZ(i);
                 let color;
 
-                if (Math.abs(z - PART_DEPTH) < 0.001) { // Check if it's a front face vertex
+                if (Math.abs(z - PART_DEPTH) < 0.001) { 
                     if (x <= leg1_x_limit) color = colorLeg1;
                     else if (x <= ba1_x_limit) color = colorBa1;
                     else if (x <= leg2_x_limit) color = colorLeg2;
                     else if (x <= ba2_x_limit) color = colorBa2;
                     else color = colorLeg3;
                 } else {
-                    color = defaultColor; // Use default for back and side faces
+                    color = defaultColor; 
                 }
                 
                 color.toArray(colorArray, i * itemSize);
@@ -357,7 +358,6 @@
                 }
             });
             
-            // Add Total
             legendEl.innerHTML += `
                 <div class="flex items-center justify-between pt-2 border-t mt-2">
                     <span class="font-bold">Total Flat Length</span>
@@ -404,6 +404,44 @@
                 bentObject.scale.y = isFlipped ? -1 : 1;
             }
         }
+        
+        function exportResults() {
+            const l1 = parseFloat(length1Val.value), l2 = parseFloat(length2Val.value), l3 = parseFloat(length3Val.value);
+            const t = parseFloat(thicknessVal.value), r1 = parseFloat(radius1Val.value), r2 = parseFloat(radius2Val.value);
+            const k = parseFloat(kfactorVal.value);
+            const segments = calculateSegments(l1, l2, l3, t, r1, r2, k);
+
+            let content = `Sheet Metal U-Bend Calculation Results\n`;
+            content += `======================================\n`;
+            content += `Date: ${new Date().toLocaleString()}\n\n`;
+            
+            content += `--- INPUT PARAMETERS ---\n`;
+            content += `Length 1 (L1): ${l1.toFixed(3)} in\n`;
+            content += `Length 2 (L2): ${l2.toFixed(3)} in\n`;
+            content += `Length 3 (L3): ${l3.toFixed(3)} in\n`;
+            content += `Thickness (T): ${t.toFixed(3)} in\n`;
+            content += `Radius 1 (R1): ${r1.toFixed(3)} in\n`;
+            content += `Radius 2 (R2): ${r2.toFixed(3)} in\n`;
+            content += `K-Factor (K): ${k.toFixed(2)}\n\n`;
+
+            content += `--- FLAT PATTERN BREAKDOWN ---\n`;
+            if(segments.leg1 > 0) content += `Leg 1: ${segments.leg1.toFixed(3)} in\n`;
+            if(segments.ba1 > 0) content += `Bend 1 (BA): ${segments.ba1.toFixed(3)} in\n`;
+            if(segments.leg2 > 0) content += `Leg 2: ${segments.leg2.toFixed(3)} in\n`;
+            if(segments.ba2 > 0) content += `Bend 2 (BA): ${segments.ba2.toFixed(3)} in\n`;
+            if(segments.leg3 > 0) content += `Leg 3: ${segments.leg3.toFixed(3)} in\n\n`;
+            
+            content += `--- FINAL RESULT ---\n`;
+            content += `Total Flat Length: ${segments.totalLength.toFixed(3)} in\n`;
+            content += `Total Bend Deduction: ${segments.bdTotal.toFixed(3)} in\n`;
+
+            const blob = new Blob([content], { type: 'text/plain' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'sheet-metal-results.txt';
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
 
         showBentBtn.addEventListener('click', showBent);
         showFlatBtn.addEventListener('click', showFlat);
@@ -411,6 +449,7 @@
             isFlipped = !isFlipped;
             updateFlip();
         });
+        exportBtn.addEventListener('click', exportResults);
 
         function onWindowResize() {
             const aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
