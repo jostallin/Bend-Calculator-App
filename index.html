@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive 3D U-Bend Calculator (Inches)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        #canvas-container {
+            touch-action: none;
+        }
+        .legend-swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased">
+
+    <div class="container mx-auto p-4 lg:p-6 max-w-7xl">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">3D U-Bend Flat Blank Calculator (Inches)</h1>
+            <p class="text-md text-gray-600 mt-2">An interactive tool for calculating U-channel flat patterns.</p>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- 3D Viewer -->
+            <div class="lg:w-2/3 w-full bg-white rounded-xl shadow-lg p-4">
+                <div id="canvas-container" class="relative w-full h-96 lg:h-[600px] rounded-lg overflow-hidden cursor-grab active:cursor-grabbing">
+                     <div id="loader" class="absolute inset-0 flex items-center justify-center bg-white bg-opacity-75">
+                        <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500"></div>
+                    </div>
+                </div>
+                 <div class="flex justify-center items-center mt-4 space-x-4">
+                    <button id="showBentBtn" class="px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors">Show Bent</button>
+                    <button id="showFlatBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors">Show Flat</button>
+                    <button id="flipBtn" class="px-4 py-2 bg-gray-700 text-white rounded-lg shadow-md hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-opacity-50 transition-colors">Flip U-Bend</button>
+                </div>
+            </div>
+
+            <!-- Controls and Results -->
+            <div class="lg:w-1/3 w-full bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold mb-4 border-b pb-2">Parameters</h2>
+                
+                <!-- Input Controls -->
+                <div class="space-y-4">
+                    <div>
+                        <label for="length1" class="block text-sm font-medium text-gray-700">Length 1 (L1) (in)</label>
+                        <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="length1" min="0.25" max="10" value="0.75" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="length1_val" value="0.75" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                     <div>
+                        <label for="length2" class="block text-sm font-medium text-gray-700">Length 2 (L2) (in)</label>
+                         <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="length2" min="1" max="10" value="2.0" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="length2_val" value="2.0" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                     <div>
+                        <label for="length3" class="block text-sm font-medium text-gray-700">Length 3 (L3) (in)</label>
+                         <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="length3" min="0.25" max="10" value="0.75" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="length3_val" value="0.75" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="thickness" class="block text-sm font-medium text-gray-700">Material Thickness (T) (in)</label>
+                        <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="thickness" min="0.01" max="0.5" value="0.125" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="thickness_val" value="0.125" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="radius1" class="block text-sm font-medium text-gray-700">Inside Bend Radius 1 (R1) (in)</label>
+                        <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="radius1" min="0.01" max="1" value="0.188" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="radius1_val" value="0.188" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                     <div>
+                        <label for="radius2" class="block text-sm font-medium text-gray-700">Inside Bend Radius 2 (R2) (in)</label>
+                        <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="radius2" min="0.01" max="1" value="0.188" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="radius2_val" value="0.188" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="kfactor" class="block text-sm font-medium text-gray-700">K-Factor</label>
+                         <div class="flex items-center space-x-3 mt-1">
+                            <input type="range" id="kfactor" min="0" max="1" value="0.4" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <input type="number" id="kfactor_val" value="0.4" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Color Legend -->
+                <div id="legend" class="mt-6 pt-4 border-t">
+                     <h2 class="text-2xl font-bold mb-4">Flat Pattern Breakdown</h2>
+                     <div class="space-y-2 text-sm">
+                        <!-- Legend items will be injected here -->
+                     </div>
+                </div>
+
+                 <!-- Formula -->
+                <div class="mt-6 pt-4 border-t">
+                    <h3 class="text-lg font-bold mb-2">Formula Used</h3>
+                    <div class="bg-gray-100 p-3 rounded-lg text-sm text-gray-800">
+                        <p class="font-mono">BA = &pi;/180 * 90 * (R + K * T)</p>
+                        <p class="font-mono mt-1">BD = 2 * (T + R) - BA</p>
+                        <p class="font-mono mt-2">L = (L1 + L2 + L3) - BD1 - BD2</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvasContainer = document.getElementById('canvas-container');
+        const loader = document.getElementById('loader');
+        const length1Slider = document.getElementById('length1'), length1Val = document.getElementById('length1_val');
+        const length2Slider = document.getElementById('length2'), length2Val = document.getElementById('length2_val');
+        const length3Slider = document.getElementById('length3'), length3Val = document.getElementById('length3_val');
+        const thicknessSlider = document.getElementById('thickness'), thicknessVal = document.getElementById('thickness_val');
+        const radius1Slider = document.getElementById('radius1'), radius1Val = document.getElementById('radius1_val');
+        const radius2Slider = document.getElementById('radius2'), radius2Val = document.getElementById('radius2_val');
+        const kfactorSlider = document.getElementById('kfactor'), kfactorVal = document.getElementById('kfactor_val');
+        const legendEl = document.getElementById('legend').querySelector('.space-y-2');
+        const showBentBtn = document.getElementById('showBentBtn');
+        const showFlatBtn = document.getElementById('showFlatBtn');
+        const flipBtn = document.getElementById('flipBtn');
+
+        // --- THREE.js Setup ---
+        let scene, camera, renderer, controls;
+        let bentObject, flatObject;
+        let isFlipped = false;
+        const PART_DEPTH = 3; 
+        const frustumSize = 10;
+        const colors = {
+            leg1: 0x3b82f6, // blue
+            ba1: 0xef4444,  // red
+            leg2: 0x22c55e, // green
+            ba2: 0xf97316,  // orange
+            leg3: 0x8b5cf6, // violet
+        };
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xffffff);
+            
+            const aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
+            camera = new THREE.OrthographicCamera(frustumSize * aspect / -2, frustumSize * aspect / 2, frustumSize / 2, frustumSize / -2, 0.1, 1000);
+            camera.position.set(10, 10, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            canvasContainer.appendChild(renderer.domElement);
+            
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            directionalLight.position.set(5, 10, 7.5);
+            scene.add(directionalLight);
+            
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.minZoom = 0.5;
+            controls.maxZoom = 25;
+            
+            createObjects();
+            showBent();
+            animate();
+            loader.style.display = 'none';
+        }
+
+        function createObjects() {
+            if (bentObject) scene.remove(bentObject);
+            if (flatObject) scene.remove(flatObject);
+
+            const l1 = parseFloat(length1Val.value), l2 = parseFloat(length2Val.value), l3 = parseFloat(length3Val.value);
+            const t = parseFloat(thicknessVal.value), r1 = parseFloat(radius1Val.value), r2 = parseFloat(radius2Val.value);
+            const k = parseFloat(kfactorVal.value);
+
+            const segments = calculateSegments(l1, l2, l3, t, r1, r2, k);
+            updateLegend(segments);
+
+            // --- Bent Object ---
+            bentObject = createBentObject(l1, l2, l3, t, r1, r2);
+            scene.add(bentObject);
+
+            // --- Flat Object ---
+            flatObject = createFlatObject(segments, t);
+            scene.add(flatObject);
+            
+            updateFlip();
+        }
+
+        function createBentObject(l1, l2, l3, t, r1, r2) {
+            const outerRadius1 = r1 + t;
+            const outerRadius2 = r2 + t;
+
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0); 
+            shape.lineTo(0, l1 - outerRadius1);
+            shape.absarc(outerRadius1, l1 - outerRadius1, outerRadius1, Math.PI, Math.PI / 2, true);
+            shape.lineTo(l2 - outerRadius2, l1);
+            shape.absarc(l2 - outerRadius2, l1 - outerRadius2, outerRadius2, Math.PI / 2, 0, true);
+            shape.lineTo(l2, 0);
+            shape.lineTo(l2 - t, 0);
+            shape.lineTo(l2 - t, l1 - outerRadius2 - t);
+            shape.absarc(l2 - outerRadius2, l1 - outerRadius2, r2, 0, Math.PI / 2, false);
+            shape.lineTo(outerRadius1, l1 - t);
+            shape.absarc(outerRadius1, l1 - outerRadius1, r1, Math.PI / 2, Math.PI, false);
+            shape.lineTo(t, 0);
+            shape.closePath();
+
+            const extrudeSettings = { depth: PART_DEPTH, bevelEnabled: false };
+            const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            
+            // --- Assign vertex colors for the front face ---
+            const positions = geometry.attributes.position;
+            const vertexCount = positions.count;
+            const itemSize = 3;
+            const colorArray = new Float32Array(vertexCount * itemSize);
+            
+            const colorLeg1 = new THREE.Color(colors.leg1);
+            const colorBa1 = new THREE.Color(colors.ba1);
+            const colorLeg2 = new THREE.Color(colors.leg2);
+            const colorBa2 = new THREE.Color(colors.ba2);
+            const colorLeg3 = new THREE.Color(colors.leg3);
+            const defaultColor = new THREE.Color(0xcccccc); 
+
+            const leg1_x_limit = t;
+            const ba1_x_limit = outerRadius1;
+            const leg2_x_limit = l2 - outerRadius2;
+            const ba2_x_limit = l2 - t;
+
+            for (let i = 0; i < vertexCount; i++) {
+                const x = positions.getX(i);
+                const z = positions.getZ(i);
+                let color;
+
+                if (Math.abs(z - PART_DEPTH) < 0.001) { // Check if it's a front face vertex
+                    if (x <= leg1_x_limit) color = colorLeg1;
+                    else if (x <= ba1_x_limit) color = colorBa1;
+                    else if (x <= leg2_x_limit) color = colorLeg2;
+                    else if (x <= ba2_x_limit) color = colorBa2;
+                    else color = colorLeg3;
+                } else {
+                    color = defaultColor; // Use default for back and side faces
+                }
+                
+                color.toArray(colorArray, i * itemSize);
+            }
+            
+            geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, itemSize));
+            
+            const material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4 });
+            const mesh = new THREE.Mesh(geometry, material);
+
+            const box = new THREE.Box3().setFromObject(mesh);
+            const center = box.getCenter(new THREE.Vector3());
+            mesh.position.sub(center);
+
+            return mesh;
+        }
+
+        function createFlatObject(segments, t) {
+            const group = new THREE.Group();
+            let currentX = -segments.totalLength / 2;
+
+            const segmentData = [
+                { length: segments.leg1, color: colors.leg1 },
+                { length: segments.ba1, color: colors.ba1 },
+                { length: segments.leg2, color: colors.leg2 },
+                { length: segments.ba2, color: colors.ba2 },
+                { length: segments.leg3, color: colors.leg3 }
+            ];
+
+            for(const seg of segmentData) {
+                if (seg.length <= 0.0001) continue;
+                const geom = new THREE.BoxGeometry(seg.length, t, PART_DEPTH);
+                const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: seg.color, metalness: 0.3, roughness: 0.4 }));
+                mesh.position.x = currentX + seg.length / 2;
+                group.add(mesh);
+                currentX += seg.length;
+            }
+            return group;
+        }
+
+        function calculateSegments(l1, l2, l3, t, r1, r2, k) {
+            const angle = 90;
+            const ba1 = (angle * (Math.PI / 180)) * (r1 + k * t);
+            const ba2 = (angle * (Math.PI / 180)) * (r2 + k * t);
+            const bd1 = 2 * (r1 + t) - ba1;
+            const bd2 = 2 * (r2 + t) - ba2;
+            const totalLength = l1 + l2 + l3 - bd1 - bd2;
+            
+            const leg1 = l1 - (r1 + t);
+            const leg2 = l2 - (r1 + t) - (r2 + t);
+            const leg3 = l3 - (r2 + t);
+
+            return { leg1, ba1, leg2, ba2, leg3, totalLength, bdTotal: bd1 + bd2 };
+        }
+
+        function updateLegend(segments) {
+            legendEl.innerHTML = ''; // Clear previous legend
+            const items = [
+                { label: 'Leg 1', value: segments.leg1, color: colors.leg1 },
+                { label: 'Bend 1 (BA)', value: segments.ba1, color: colors.ba1 },
+                { label: 'Leg 2', value: segments.leg2, color: colors.leg2 },
+                { label: 'Bend 2 (BA)', value: segments.ba2, color: colors.ba2 },
+                { label: 'Leg 3', value: segments.leg3, color: colors.leg3 },
+            ];
+
+            items.forEach(item => {
+                if (item.value > 0.0001) {
+                    const hexColor = '#' + new THREE.Color(item.color).getHexString();
+                    legendEl.innerHTML += `
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <div class="legend-swatch" style="background-color: ${hexColor}"></div>
+                                <span>${item.label}</span>
+                            </div>
+                            <span class="font-mono font-semibold">${item.value.toFixed(3)} in</span>
+                        </div>
+                    `;
+                }
+            });
+            
+            // Add Total
+            legendEl.innerHTML += `
+                <div class="flex items-center justify-between pt-2 border-t mt-2">
+                    <span class="font-bold">Total Flat Length</span>
+                    <span class="font-mono font-bold text-green-600">${segments.totalLength.toFixed(3)} in</span>
+                </div>
+            `;
+        }
+
+        function syncSliderAndInput(slider, input) {
+            slider.addEventListener('input', () => { input.value = slider.value; update(); });
+            input.addEventListener('change', () => {
+                let val = parseFloat(input.value);
+                const min = parseFloat(slider.min), max = parseFloat(slider.max);
+                if (val < min) val = min; if (val > max) val = max; if (isNaN(val)) val = min;
+                input.value = val; slider.value = val; update();
+            });
+        }
+
+        [length1Slider, length2Slider, length3Slider, thicknessSlider, radius1Slider, radius2Slider, kfactorSlider].forEach((s, i) => {
+            syncSliderAndInput(s, [length1Val, length2Val, length3Val, thicknessVal, radius1Val, radius2Val, kfactorVal][i]);
+        });
+
+        function update() {
+            createObjects();
+            if (bentObject.visible) showBent(); else showFlat();
+        }
+        
+        function showBent() {
+            if(bentObject) bentObject.visible = true;
+            if(flatObject) flatObject.visible = false;
+            showBentBtn.className = "px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors";
+            showFlatBtn.className = "px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors";
+        }
+
+        function showFlat() {
+            if(bentObject) bentObject.visible = false;
+            if(flatObject) flatObject.visible = true;
+            showFlatBtn.className = "px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors";
+            showBentBtn.className = "px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors";
+        }
+        
+        function updateFlip() {
+            if (bentObject) {
+                bentObject.scale.y = isFlipped ? -1 : 1;
+            }
+        }
+
+        showBentBtn.addEventListener('click', showBent);
+        showFlatBtn.addEventListener('click', showFlat);
+        flipBtn.addEventListener('click', () => {
+            isFlipped = !isFlipped;
+            updateFlip();
+        });
+
+        function onWindowResize() {
+            const aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
+            camera.left = frustumSize * aspect / -2;
+            camera.right = frustumSize * aspect / 2;
+            camera.top = frustumSize / 2;
+            camera.bottom = frustumSize / -2;
+            camera.updateProjectionMatrix();
+            renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+        }
+        window.addEventListener('resize', onWindowResize, false);
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        init3D();
+        update();
+    </script>
+</body>
+</html>
