@@ -3,473 +3,977 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Interactive 3D U-Bend Calculator (Inches)</title>
+    <title>Sheet Metal Bending Visualizer</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            overscroll-behavior: none;
-        }
-        .slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            background: #3b82f6;
-            cursor: pointer;
-            border-radius: 50%;
-        }
-        .slider::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            background: #3b82f6;
-            cursor: pointer;
-            border-radius: 50%;
+            overflow: hidden; /* Prevent scrolling */
         }
         #canvas-container {
-            touch-action: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
         }
-        .legend-swatch {
-            width: 20px;
-            height: 20px;
-            border-radius: 4px;
-            border: 1px solid rgba(0,0,0,0.1);
+        canvas {
+            display: block;
+        }
+        .segment.selected {
+            background-color: #4A5568; /* gray-700 */
+        }
+        .segment.drag-over {
+            border-top: 2px solid #3b82f6; /* blue-500 */
         }
     </style>
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 </head>
-<body class="bg-gray-100 text-gray-800 antialiased">
+<body class="bg-gray-900 text-white flex h-screen">
 
-    <div class="container mx-auto p-4 lg:p-6 max-w-7xl">
-        <header class="text-center mb-6">
-            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">3D U-Bend Flat Blank Calculator (Inches)</h1>
-            <p class="text-md text-gray-600 mt-2">An interactive tool for calculating U-channel flat patterns.</p>
-        </header>
+    <!-- CONTROLS PANEL (LEFT) -->
+    <div class="w-1/3 max-w-sm p-4 bg-gray-800 overflow-y-auto flex flex-col">
+        <h1 class="text-2xl font-bold text-cyan-400 mb-4">Bending Visualizer</h1>
 
-        <div class="flex flex-col lg:flex-row gap-6">
-            <!-- 3D Viewer -->
-            <div class="lg:w-2/3 w-full bg-white rounded-xl shadow-lg p-4">
-                <div id="canvas-container" class="relative w-full h-96 lg:h-[600px] rounded-lg overflow-hidden cursor-grab active:cursor-grabbing">
-                     <div id="loader" class="absolute inset-0 flex items-center justify-center bg-white bg-opacity-75">
-                        <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500"></div>
-                    </div>
+        <!-- Part Properties -->
+        <div class="bg-gray-700 p-4 rounded-lg mb-4">
+            <h2 class="text-lg font-semibold mb-2">Part Properties</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="thickness" class="block text-sm font-medium text-gray-300">Thickness (T)</label>
+                    <input type="number" id="thickness" value="0.06" class="mt-1 block w-full bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-cyan-500 focus:border-cyan-500 text-white p-2">
                 </div>
-                 <div class="flex justify-center items-center mt-4 space-x-4">
-                    <button id="showBentBtn" class="px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors">Show Bent</button>
-                    <button id="showFlatBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors">Show Flat</button>
-                    <button id="flipBtn" class="px-4 py-2 bg-gray-700 text-white rounded-lg shadow-md hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-opacity-50 transition-colors">Flip U-Bend</button>
-                    <button id="exportBtn" class="px-4 py-2 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-colors">Export Results</button>
+                <div>
+                    <label for="k-factor" class="block text-sm font-medium text-gray-300">K-Factor</label>
+                    <input type="number" id="k-factor" value="0.4" step="0.01" class="mt-1 block w-full bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-cyan-500 focus:border-cyan-500 text-white p-2">
                 </div>
             </div>
-
-            <!-- Controls and Results -->
-            <div class="lg:w-1/3 w-full bg-white rounded-xl shadow-lg p-6">
-                <h2 class="text-2xl font-bold mb-4 border-b pb-2">Parameters</h2>
-                
-                <!-- Input Controls -->
-                <div class="space-y-4">
-                    <div>
-                        <label for="length1" class="block text-sm font-medium text-gray-700">Length 1 (L1) (in)</label>
-                        <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="length1" min="0.25" max="10" value="0.75" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="length1_val" value="0.75" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                     <div>
-                        <label for="length2" class="block text-sm font-medium text-gray-700">Length 2 (L2) (in)</label>
-                         <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="length2" min="1" max="10" value="2.0" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="length2_val" value="2.0" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                     <div>
-                        <label for="length3" class="block text-sm font-medium text-gray-700">Length 3 (L3) (in)</label>
-                         <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="length3" min="0.25" max="10" value="0.75" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="length3_val" value="0.75" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="thickness" class="block text-sm font-medium text-gray-700">Material Thickness (T) (in)</label>
-                        <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="thickness" min="0.01" max="0.5" value="0.125" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="thickness_val" value="0.125" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="radius1" class="block text-sm font-medium text-gray-700">Inside Bend Radius 1 (R1) (in)</label>
-                        <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="radius1" min="0.01" max="1" value="0.188" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="radius1_val" value="0.188" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                     <div>
-                        <label for="radius2" class="block text-sm font-medium text-gray-700">Inside Bend Radius 2 (R2) (in)</label>
-                        <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="radius2" min="0.01" max="1" value="0.188" step="0.001" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="radius2_val" value="0.188" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                    <div>
-                        <label for="kfactor" class="block text-sm font-medium text-gray-700">K-Factor</label>
-                         <div class="flex items-center space-x-3 mt-1">
-                            <input type="range" id="kfactor" min="0" max="1" value="0.4" step="0.01" class="slider w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
-                            <input type="number" id="kfactor_val" value="0.4" class="w-20 text-center border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Color Legend -->
-                <div id="legend" class="mt-6 pt-4 border-t">
-                     <h2 class="text-2xl font-bold mb-4">Flat Pattern Breakdown</h2>
-                     <div class="space-y-2 text-sm">
-                        <!-- Legend items will be injected here -->
-                     </div>
-                </div>
-
-                 <!-- Formula -->
-                <div class="mt-6 pt-4 border-t">
-                    <h3 class="text-lg font-bold mb-2">Formula Used</h3>
-                    <div class="bg-gray-100 p-3 rounded-lg text-sm text-gray-800">
-                        <p class="font-mono">BA = &pi;/180 * 90 * (R + K * T)</p>
-                        <p class="font-mono mt-1">BD = 2 * (T + R) - BA</p>
-                        <p class="font-mono mt-2">L = (L1 + L2 + L3) - BD1 - BD2</p>
-                    </div>
-                </div>
+            <div class="mt-4 border-t border-gray-600 pt-2">
+                <p class="text-gray-400">Total Cut Length:</p>
+                <p id="cut-length-output" class="text-2xl font-bold text-cyan-400">0.00 in</p>
             </div>
+        </div>
+        
+        <!-- Design Segments -->
+        <div class="flex-grow">
+            <h2 class="text-lg font-semibold mb-2 border-b border-gray-600 pb-1">Design Sequence</h2>
+            <div id="segments-container" class="space-y-2 mb-4">
+                <!-- Segments will be dynamically added here -->
+            </div>
+            <div class="flex space-x-2">
+                <button id="add-flat-btn" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded transition">Add Flat</button>
+                <button id="add-bend-btn" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-4 rounded transition">Add Bend</button>
+            </div>
+        </div>
+
+        <!-- Dimensions Table -->
+        <div class="bg-gray-700 p-4 rounded-lg mb-4">
+            <h2 class="text-lg font-semibold mb-2">Flat Pattern Dimensions</h2>
+            <div id="dimension-table-container">
+                <!-- Dimension table will be dynamically added here -->
+            </div>
+        </div>
+
+        <!-- Save/Load Panel -->
+        <div class="bg-gray-700 p-4 rounded-lg mt-auto">
+            <h2 class="text-lg font-semibold mb-2">Save & Load</h2>
+            <input type="text" id="design-name-input" placeholder="Enter Design Name..." class="mb-2 w-full bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 text-white p-2">
+            <div class="flex space-x-2">
+                <button id="save-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded transition">Save</button>
+                <button id="load-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition">Load</button>
+            </div>
+            <p id="feedback-msg" class="text-sm text-gray-400 mt-2 h-4"></p>
         </div>
     </div>
 
-    <script>
-        // DOM Elements
+    <!-- 3D CANVAS (RIGHT) -->
+    <div id="canvas-container" class="w-2/3 relative">
+        <button id="toggle-2d-btn" class="absolute top-4 right-4 z-10 bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded transition">Toggle 2D View</button>
+        <!-- Canvas will be inserted here by three.js -->
+    </div>
+
+    <!-- THREE.JS SCRIPT -->
+    <script type="module">
+        import * as THREE from 'https://cdn.skypack.dev/three@0.136';
+        import { OrbitControls } from 'https://cdn.skypack.dev/three@0.136/examples/jsm/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'https://cdn.skypack.dev/three@0.136/examples/jsm/renderers/CSS2DRenderer.js';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL VARIABLES ---
+        let scene3D, camera3D, renderer, controls;
+        let scene2D, camera2D;
+        let labelRenderer3D, labelRenderer2D;
+        let db, auth, userId;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // The core data structure for our design
+        let design = [
+            { type: 'flat', length: 0.75 },
+            { type: 'bend', angle: 90, radius: 0.188, direction: 1 },
+            { type: 'flat', length: 2.0 },
+            { type: 'bend', angle: 90, radius: 0.188, direction: 1 },
+            { type: 'flat', length: 0.75 }
+        ];
+        let selectedSegment = 2; // Select the middle "bottom" flat by default
+        let materialThickness = 0.06; // Visual thickness, not calculation
+        let is2dVisible = true;
+        let draggedIndex = null; // For drag and drop
+
+        // --- DOM ELEMENTS ---
         const canvasContainer = document.getElementById('canvas-container');
-        const loader = document.getElementById('loader');
-        const length1Slider = document.getElementById('length1'), length1Val = document.getElementById('length1_val');
-        const length2Slider = document.getElementById('length2'), length2Val = document.getElementById('length2_val');
-        const length3Slider = document.getElementById('length3'), length3Val = document.getElementById('length3_val');
-        const thicknessSlider = document.getElementById('thickness'), thicknessVal = document.getElementById('thickness_val');
-        const radius1Slider = document.getElementById('radius1'), radius1Val = document.getElementById('radius1_val');
-        const radius2Slider = document.getElementById('radius2'), radius2Val = document.getElementById('radius2_val');
-        const kfactorSlider = document.getElementById('kfactor'), kfactorVal = document.getElementById('kfactor_val');
-        const legendEl = document.getElementById('legend').querySelector('.space-y-2');
-        const showBentBtn = document.getElementById('showBentBtn');
-        const showFlatBtn = document.getElementById('showFlatBtn');
-        const flipBtn = document.getElementById('flipBtn');
-        const exportBtn = document.getElementById('exportBtn');
+        const segmentsContainer = document.getElementById('segments-container');
+        const addFlatBtn = document.getElementById('add-flat-btn');
+        const addBendBtn = document.getElementById('add-bend-btn');
+        const toggle2dBtn = document.getElementById('toggle-2d-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const loadBtn = document.getElementById('load-btn');
+        const designNameInput = document.getElementById('design-name-input');
+        const feedbackMsg = document.getElementById('feedback-msg');
+        const dimensionTableContainer = document.getElementById('dimension-table-container');
+        
+        // --- K-FACTOR INPUTS ---
+        const thicknessInput = document.getElementById('thickness');
+        const kFactorInput = document.getElementById('k-factor');
+        const cutLengthOutput = document.getElementById('cut-length-output');
 
-        // --- THREE.js Setup ---
-        let scene, camera, renderer, controls;
-        let bentObject, flatObject;
-        let isFlipped = false;
-        const PART_DEPTH = 3; 
-        const frustumSize = 10;
-        const colors = {
-            leg1: 0x3b82f6, // blue
-            ba1: 0xef4444,  // red
-            leg2: 0x22c55e, // green
-            ba2: 0xf97316,  // orange
-            leg3: 0x8b5cf6, // violet
-        };
+        // --- INITIALIZATION ---
+        async function init() {
+            // Firebase setup
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                if (typeof __initial_auth_token !== 'undefined') {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                userId = auth.currentUser?.uid;
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                feedbackMsg.textContent = "Could not connect to database.";
+            }
 
-        function init3D() {
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xffffff);
-            
-            const aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
-            camera = new THREE.OrthographicCamera(frustumSize * aspect / -2, frustumSize * aspect / 2, frustumSize / 2, frustumSize / -2, 0.1, 1000);
-            camera.position.set(10, 10, 10);
-
+            // Renderer setup
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setScissorTest(true);
             canvasContainer.appendChild(renderer.domElement);
+
+            // 3D Label Renderer
+            labelRenderer3D = new CSS2DRenderer();
+            labelRenderer3D.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+            labelRenderer3D.domElement.style.position = 'absolute';
+            labelRenderer3D.domElement.style.top = '0px';
+            labelRenderer3D.domElement.style.pointerEvents = 'none';
+            canvasContainer.appendChild(labelRenderer3D.domElement);
             
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
-            scene.add(ambientLight);
-            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
-            directionalLight.position.set(5, 10, 7.5);
-            scene.add(directionalLight);
-            
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            // 2D Label Renderer
+            labelRenderer2D = new CSS2DRenderer();
+            labelRenderer2D.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+            labelRenderer2D.domElement.style.position = 'absolute';
+            labelRenderer2D.domElement.style.top = '0px';
+            labelRenderer2D.domElement.style.pointerEvents = 'none';
+            canvasContainer.appendChild(labelRenderer2D.domElement);
+
+            // 3D Scene setup
+            scene3D = new THREE.Scene();
+            scene3D.background = new THREE.Color(0x111827); // bg-gray-900
+            camera3D = new THREE.PerspectiveCamera(75, (canvasContainer.clientWidth / 2) / canvasContainer.clientHeight, 0.1, 1000);
+            camera3D.position.set(0, 2, 8); 
+            camera3D.up.set(-1, 0, 0); 
+            camera3D.lookAt(0, 0, 0);
+
+            // 2D Scene setup
+            scene2D = new THREE.Scene();
+            scene2D.background = new THREE.Color(0x1F2937); // bg-gray-800
+            camera2D = new THREE.OrthographicCamera(-100, 100, 50, -50, 1, 1000);
+            camera2D.position.set(0, 0, 100);
+            camera2D.lookAt(0, 0, 0);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene3D.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 1, 1);
+            scene3D.add(directionalLight);
+
+            // Controls
+            controls = new OrbitControls(camera3D, renderer.domElement);
+            controls.mouseButtons = { LEFT: 2, MIDDLE: 0, RIGHT: 1 };
             controls.enableDamping = true;
-            controls.minZoom = 0.5;
-            controls.maxZoom = 25;
-            
-            createObjects();
-            showBent();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            addFlatBtn.addEventListener('click', addFlat);
+            addBendBtn.addEventListener('click', addBend);
+            toggle2dBtn.addEventListener('click', toggle2dView);
+            thicknessInput.addEventListener('input', updateCalculations);
+            kFactorInput.addEventListener('input', updateCalculations);
+            saveBtn.addEventListener('click', saveDesign);
+            loadBtn.addEventListener('click', loadDesign);
+
+            // Initial build
+            updateApp(); 
             animate();
-            loader.style.display = 'none';
+            onWindowResize(); // Set initial sizes for label renderers
         }
 
-        function createObjects() {
-            if (bentObject) scene.remove(bentObject);
-            if (flatObject) scene.remove(flatObject);
+        // --- FIRESTORE FUNCTIONS ---
+        async function saveDesign() {
+            if (!db) {
+                feedbackMsg.textContent = "Database not connected.";
+                return;
+            }
+            const name = designNameInput.value.trim();
+            if (!name) {
+                feedbackMsg.textContent = "Please enter a design name.";
+                return;
+            }
+            const sanitizedId = name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-]/g, '');
+            if (!sanitizedId) {
+                feedbackMsg.textContent = "Invalid name. Use letters, numbers, spaces.";
+                return;
+            }
 
-            const l1 = parseFloat(length1Val.value), l2 = parseFloat(length2Val.value), l3 = parseFloat(length3Val.value);
-            const t = parseFloat(thicknessVal.value), r1 = parseFloat(radius1Val.value), r2 = parseFloat(radius2Val.value);
-            const k = parseFloat(kfactorVal.value);
+            feedbackMsg.textContent = "Checking name...";
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'designs', sanitizedId);
+                const docSnap = await getDoc(docRef);
 
-            const segments = calculateSegments(l1, l2, l3, t, r1, r2, k);
-            updateLegend(segments);
-
-            // --- Bent Object ---
-            bentObject = createBentObject(l1, l2, l3, t, r1, r2);
-            scene.add(bentObject);
-
-            // --- Flat Object ---
-            flatObject = createFlatObject(segments, t);
-            scene.add(flatObject);
-            
-            updateFlip();
-        }
-
-        function createBentObject(l1, l2, l3, t, r1, r2) {
-            const outerRadius1 = r1 + t;
-            const outerRadius2 = r2 + t;
-
-            const shape = new THREE.Shape();
-            shape.moveTo(0, 0); 
-            shape.lineTo(0, l1 - outerRadius1);
-            shape.absarc(outerRadius1, l1 - outerRadius1, outerRadius1, Math.PI, Math.PI / 2, true);
-            shape.lineTo(l2 - outerRadius2, l1);
-            shape.absarc(l2 - outerRadius2, l1 - outerRadius2, outerRadius2, Math.PI / 2, 0, true);
-            shape.lineTo(l2, 0);
-            shape.lineTo(l2 - t, 0);
-            shape.lineTo(l2 - t, l1 - outerRadius2 - t);
-            shape.absarc(l2 - outerRadius2, l1 - outerRadius2, r2, 0, Math.PI / 2, false);
-            shape.lineTo(outerRadius1, l1 - t);
-            shape.absarc(outerRadius1, l1 - outerRadius1, r1, Math.PI / 2, Math.PI, false);
-            shape.lineTo(t, 0);
-            shape.closePath();
-
-            const extrudeSettings = { depth: PART_DEPTH, bevelEnabled: false };
-            const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-            
-            const positions = geometry.attributes.position;
-            const vertexCount = positions.count;
-            const itemSize = 3;
-            const colorArray = new Float32Array(vertexCount * itemSize);
-            
-            const colorLeg1 = new THREE.Color(colors.leg1);
-            const colorBa1 = new THREE.Color(colors.ba1);
-            const colorLeg2 = new THREE.Color(colors.leg2);
-            const colorBa2 = new THREE.Color(colors.ba2);
-            const colorLeg3 = new THREE.Color(colors.leg3);
-            const defaultColor = new THREE.Color(0xcccccc); 
-
-            const leg1_x_limit = t;
-            const ba1_x_limit = outerRadius1;
-            const leg2_x_limit = l2 - outerRadius2;
-            const ba2_x_limit = l2 - t;
-
-            for (let i = 0; i < vertexCount; i++) {
-                const x = positions.getX(i);
-                const z = positions.getZ(i);
-                let color;
-
-                if (Math.abs(z - PART_DEPTH) < 0.001) { 
-                    if (x <= leg1_x_limit) color = colorLeg1;
-                    else if (x <= ba1_x_limit) color = colorBa1;
-                    else if (x <= leg2_x_limit) color = colorLeg2;
-                    else if (x <= ba2_x_limit) color = colorBa2;
-                    else color = colorLeg3;
+                if (docSnap.exists()) {
+                    feedbackMsg.textContent = `Name "${sanitizedId}" already taken.`;
                 } else {
-                    color = defaultColor; 
+                    feedbackMsg.textContent = "Saving...";
+                    await setDoc(docRef, {
+                        design: design,
+                        thickness: parseFloat(thicknessInput.value),
+                        kFactor: parseFloat(kFactorInput.value),
+                        createdAt: new Date(),
+                        name: name // also save the original name
+                    });
+                    designNameInput.value = sanitizedId;
+                    feedbackMsg.textContent = `Saved as "${sanitizedId}"`;
                 }
+            } catch (error) {
+                console.error("Error saving design:", error);
+                feedbackMsg.textContent = "Save failed.";
+            }
+        }
+
+        async function loadDesign() {
+            if (!db) {
+                feedbackMsg.textContent = "Database not connected.";
+                return;
+            }
+            const name = designNameInput.value.trim();
+            if (!name) {
+                feedbackMsg.textContent = "Please enter a design name to load.";
+                return;
+            }
+            const sanitizedId = name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-]/g, '');
+
+            feedbackMsg.textContent = "Loading...";
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'designs', sanitizedId);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    const loadedData = docSnap.data();
+                    if (loadedData.design) {
+                        design = loadedData.design;
+                        
+                        // Load thickness and k-factor if they exist
+                        if (typeof loadedData.thickness === 'number') {
+                            thicknessInput.value = loadedData.thickness;
+                            materialThickness = loadedData.thickness;
+                        }
+                        if (typeof loadedData.kFactor === 'number') {
+                            kFactorInput.value = loadedData.kFactor;
+                        }
+
+                        selectedSegment = 0;
+                        updateApp();
+                        feedbackMsg.textContent = `Design "${sanitizedId}" loaded.`;
+                    } else {
+                        feedbackMsg.textContent = "Invalid design data.";
+                    }
+                } else {
+                    feedbackMsg.textContent = "Design not found.";
+                }
+            } catch (error) {
+                console.error("Error loading design:", error);
+                feedbackMsg.textContent = "Load failed.";
+            }
+        }
+
+        // --- UI MANAGEMENT ---
+        function updateApp() {
+            renderControls();
+            updateModel();
+            updateCalculations();
+        }
+
+        function renderControls() {
+            segmentsContainer.innerHTML = '';
+            design.forEach((segment, index) => {
+                const div = document.createElement('div');
+                div.className = `segment p-3 rounded-lg transition relative cursor-grab ${index === selectedSegment ? 'selected bg-gray-700' : 'bg-gray-600'}`;
+                div.dataset.index = index;
+                div.draggable = true;
                 
-                color.toArray(colorArray, i * itemSize);
-            }
-            
-            geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, itemSize));
-            
-            const material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4 });
-            const mesh = new THREE.Mesh(geometry, material);
-
-            const box = new THREE.Box3().setFromObject(mesh);
-            const center = box.getCenter(new THREE.Vector3());
-            mesh.position.sub(center);
-
-            return mesh;
-        }
-
-        function createFlatObject(segments, t) {
-            const group = new THREE.Group();
-            let currentX = -segments.totalLength / 2;
-
-            const segmentData = [
-                { length: segments.leg1, color: colors.leg1 },
-                { length: segments.ba1, color: colors.ba1 },
-                { length: segments.leg2, color: colors.leg2 },
-                { length: segments.ba2, color: colors.ba2 },
-                { length: segments.leg3, color: colors.leg3 }
-            ];
-
-            for(const seg of segmentData) {
-                if (seg.length <= 0.0001) continue;
-                const geom = new THREE.BoxGeometry(seg.length, t, PART_DEPTH);
-                const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: seg.color, metalness: 0.3, roughness: 0.4 }));
-                mesh.position.x = currentX + seg.length / 2;
-                group.add(mesh);
-                currentX += seg.length;
-            }
-            return group;
-        }
-
-        function calculateSegments(l1, l2, l3, t, r1, r2, k) {
-            const angle = 90;
-            const ba1 = (angle * (Math.PI / 180)) * (r1 + k * t);
-            const ba2 = (angle * (Math.PI / 180)) * (r2 + k * t);
-            const bd1 = 2 * (r1 + t) - ba1;
-            const bd2 = 2 * (r2 + t) - ba2;
-            const totalLength = l1 + l2 + l3 - bd1 - bd2;
-            
-            const leg1 = l1 - (r1 + t);
-            const leg2 = l2 - (r1 + t) - (r2 + t);
-            const leg3 = l3 - (r2 + t);
-
-            return { leg1, ba1, leg2, ba2, leg3, totalLength, bdTotal: bd1 + bd2 };
-        }
-
-        function updateLegend(segments) {
-            legendEl.innerHTML = ''; // Clear previous legend
-            const items = [
-                { label: 'Leg 1', value: segments.leg1, color: colors.leg1 },
-                { label: 'Bend 1 (BA)', value: segments.ba1, color: colors.ba1 },
-                { label: 'Leg 2', value: segments.leg2, color: colors.leg2 },
-                { label: 'Bend 2 (BA)', value: segments.ba2, color: colors.ba2 },
-                { label: 'Leg 3', value: segments.leg3, color: colors.leg3 },
-            ];
-
-            items.forEach(item => {
-                if (item.value > 0.0001) {
-                    const hexColor = '#' + new THREE.Color(item.color).getHexString();
-                    legendEl.innerHTML += `
+                let content = '';
+                if (segment.type === 'flat') {
+                    content = `
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <div class="legend-swatch" style="background-color: ${hexColor}"></div>
-                                <span>${item.label}</span>
+                            <span class="font-bold text-cyan-400">Flat</span>
+                            <div class="flex items-center space-x-2">
+                                <input type="number" min="0" step="0.001" value="${segment.length.toFixed(3)}" data-prop="length" class="w-24 bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-cyan-500 focus:border-cyan-500 text-white p-1 text-right">
+                                <span class="text-gray-400">in</span>
                             </div>
-                            <span class="font-mono font-semibold">${item.value.toFixed(3)} in</span>
+                        </div>
+                    `;
+                } else {
+                     content = `
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-bold text-indigo-400">Bend</span>
+                                    <button data-action="flip" class="px-2 py-0.5 text-xs bg-gray-600 hover:bg-gray-500 rounded">${segment.direction === 1 ? 'Up' : 'Down'} &or;</button>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" min="0" step="0.1" value="${segment.angle.toFixed(1)}" data-prop="angle" class="w-24 bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-white p-1 text-right">
+                                    <span class="text-gray-400">°</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-indigo-400">Radius</span>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" min="0" step="0.001" value="${segment.radius.toFixed(3)}" data-prop="radius" class="w-24 bg-gray-800 border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-white p-1 text-right">
+                                    <span class="text-gray-400">in</span>
+                                </div>
+                            </div>
                         </div>
                     `;
                 }
+                div.innerHTML = content;
+
+                // Add remove button to each segment
+                const removeBtn = document.createElement('button');
+                removeBtn.innerHTML = '&times;';
+                removeBtn.className = 'absolute top-1 right-2 text-red-400 hover:text-red-200 font-bold text-xl';
+                removeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    removeSegment(index);
+                });
+                div.appendChild(removeBtn);
+
+                // Add flip button listener
+                const flipBtn = div.querySelector('[data-action="flip"]');
+                if(flipBtn) {
+                    flipBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        design[index].direction *= -1; // Flip between 1 and -1
+                        updateApp();
+                    });
+                }
+
+
+                div.addEventListener('click', (e) => {
+                    // Only select if the user clicks the background, not an input or button.
+                    if (e.target.tagName.toLowerCase() !== 'input' && e.target.tagName.toLowerCase() !== 'button') {
+                        if (selectedSegment !== index) {
+                            selectedSegment = index;
+                            // Manually update styles to prevent re-rendering and losing focus
+                            document.querySelectorAll('.segment.selected').forEach(el => {
+                                el.classList.remove('selected', 'bg-gray-700');
+                                el.classList.add('bg-gray-600');
+                            });
+                            div.classList.remove('bg-gray-600');
+                            div.classList.add('selected', 'bg-gray-700');
+                        }
+                    }
+                });
+
+                div.querySelectorAll('input').forEach(input => {
+                    input.addEventListener('change', (e) => {
+                        const prop = e.target.dataset.prop;
+                        design[index][prop] = parseFloat(e.target.value) || 0;
+                        updateModel();
+                        updateCalculations();
+                    });
+                });
+
+                // Drag and Drop Listeners
+                div.addEventListener('dragstart', (e) => handleDragStart(e, index));
+                div.addEventListener('dragenter', (e) => handleDragEnter(e, index));
+                div.addEventListener('dragover', (e) => handleDragOver(e));
+                div.addEventListener('dragleave', (e) => handleDragLeave(e));
+                div.addEventListener('drop', (e) => handleDrop(e, index));
+
+
+                segmentsContainer.appendChild(div);
             });
+        }
+
+        function addFlat() {
+            design.push({ type: 'flat', length: 2 });
+            selectedSegment = design.length - 1;
+            updateApp();
+        }
+
+        function addBend() {
+            design.push({ type: 'bend', angle: 90, radius: 0.188, direction: 1 });
+            selectedSegment = design.length - 1;
+            updateApp();
+        }
+
+        function removeSegment(indexToRemove) {
+            if (design.length <= 1) return; // Can't remove the last segment
+            design.splice(indexToRemove, 1);
             
-            legendEl.innerHTML += `
-                <div class="flex items-center justify-between pt-2 border-t mt-2">
-                    <span class="font-bold">Total Flat Length</span>
-                    <span class="font-mono font-bold text-green-600">${segments.totalLength.toFixed(3)} in</span>
-                </div>
-            `;
+            // Adjust selectedSegment if needed
+            if (selectedSegment >= indexToRemove) {
+                selectedSegment = Math.max(0, selectedSegment - 1);
+            }
+            
+            updateApp();
+            renderControls(); // Explicitly re-render to fix selection highlight bug
         }
 
-        function syncSliderAndInput(slider, input) {
-            slider.addEventListener('input', () => { input.value = slider.value; update(); });
-            input.addEventListener('change', () => {
-                let val = parseFloat(input.value);
-                const min = parseFloat(slider.min), max = parseFloat(slider.max);
-                if (val < min) val = min; if (val > max) val = max; if (isNaN(val)) val = min;
-                input.value = val; slider.value = val; update();
-            });
+        // --- DRAG AND DROP HANDLERS ---
+        function handleDragStart(e, index) {
+            draggedIndex = index;
+            e.dataTransfer.effectAllowed = 'move';
+            // A slight delay to allow the browser to render the drag image
+            setTimeout(() => {
+                e.target.style.opacity = '0.5';
+            }, 0);
         }
 
-        [length1Slider, length2Slider, length3Slider, thicknessSlider, radius1Slider, radius2Slider, kfactorSlider].forEach((s, i) => {
-            syncSliderAndInput(s, [length1Val, length2Val, length3Val, thicknessVal, radius1Val, radius2Val, kfactorVal][i]);
-        });
-
-        function update() {
-            createObjects();
-            if (bentObject.visible) showBent(); else showFlat();
-        }
-        
-        function showBent() {
-            if(bentObject) bentObject.visible = true;
-            if(flatObject) flatObject.visible = false;
-            showBentBtn.className = "px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors";
-            showFlatBtn.className = "px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors";
+        function handleDragOver(e) {
+            e.preventDefault(); // Necessary to allow dropping
         }
 
-        function showFlat() {
-            if(bentObject) bentObject.visible = false;
-            if(flatObject) flatObject.visible = true;
-            showFlatBtn.className = "px-4 py-2 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors";
-            showBentBtn.className = "px-4 py-2 bg-gray-200 text-gray-700 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50 transition-colors";
+        function handleDragEnter(e, index) {
+            e.preventDefault();
+            const targetEl = e.target.closest('.segment');
+            if (targetEl && draggedIndex !== index) {
+                document.querySelectorAll('.segment.drag-over').forEach(el => el.classList.remove('drag-over'));
+                targetEl.classList.add('drag-over');
+            }
         }
-        
-        function updateFlip() {
-            if (bentObject) {
-                bentObject.scale.y = isFlipped ? -1 : 1;
+
+        function handleDragLeave(e) {
+            const targetEl = e.target.closest('.segment');
+            if(targetEl) {
+                targetEl.classList.remove('drag-over');
             }
         }
         
-        function exportResults() {
-            const l1 = parseFloat(length1Val.value), l2 = parseFloat(length2Val.value), l3 = parseFloat(length3Val.value);
-            const t = parseFloat(thicknessVal.value), r1 = parseFloat(radius1Val.value), r2 = parseFloat(radius2Val.value);
-            const k = parseFloat(kfactorVal.value);
-            const segments = calculateSegments(l1, l2, l3, t, r1, r2, k);
-
-            let content = `Sheet Metal U-Bend Calculation Results\n`;
-            content += `======================================\n`;
-            content += `Date: ${new Date().toLocaleString()}\n\n`;
+        function handleDrop(e, dropIndex) {
+            e.preventDefault();
+            const targetEl = e.target.closest('.segment');
+            if (targetEl) {
+                targetEl.classList.remove('drag-over');
+            }
             
-            content += `--- INPUT PARAMETERS ---\n`;
-            content += `Length 1 (L1): ${l1.toFixed(3)} in\n`;
-            content += `Length 2 (L2): ${l2.toFixed(3)} in\n`;
-            content += `Length 3 (L3): ${l3.toFixed(3)} in\n`;
-            content += `Thickness (T): ${t.toFixed(3)} in\n`;
-            content += `Radius 1 (R1): ${r1.toFixed(3)} in\n`;
-            content += `Radius 2 (R2): ${r2.toFixed(3)} in\n`;
-            content += `K-Factor (K): ${k.toFixed(2)}\n\n`;
+            document.querySelector(`[data-index="${draggedIndex}"]`).style.opacity = '1';
 
-            content += `--- FLAT PATTERN BREAKDOWN ---\n`;
-            if(segments.leg1 > 0) content += `Leg 1: ${segments.leg1.toFixed(3)} in\n`;
-            if(segments.ba1 > 0) content += `Bend 1 (BA): ${segments.ba1.toFixed(3)} in\n`;
-            if(segments.leg2 > 0) content += `Leg 2: ${segments.leg2.toFixed(3)} in\n`;
-            if(segments.ba2 > 0) content += `Bend 2 (BA): ${segments.ba2.toFixed(3)} in\n`;
-            if(segments.leg3 > 0) content += `Leg 3: ${segments.leg3.toFixed(3)} in\n\n`;
-            
-            content += `--- FINAL RESULT ---\n`;
-            content += `Total Flat Length: ${segments.totalLength.toFixed(3)} in\n`;
-            content += `Total Bend Deduction: ${segments.bdTotal.toFixed(3)} in\n`;
+            if (draggedIndex !== dropIndex) {
+                const itemToMove = design.splice(draggedIndex, 1)[0];
+                design.splice(dropIndex, 0, itemToMove);
+                selectedSegment = dropIndex; // Update selection to the new position
+            }
 
-            const blob = new Blob([content], { type: 'text/plain' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = 'sheet-metal-results.txt';
-            link.click();
-            URL.revokeObjectURL(link.href);
+            draggedIndex = null;
+            updateApp();
         }
 
-        showBentBtn.addEventListener('click', showBent);
-        showFlatBtn.addEventListener('click', showFlat);
-        flipBtn.addEventListener('click', () => {
-            isFlipped = !isFlipped;
-            updateFlip();
-        });
-        exportBtn.addEventListener('click', exportResults);
 
-        function onWindowResize() {
-            const aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
-            camera.left = frustumSize * aspect / -2;
-            camera.right = frustumSize * aspect / 2;
-            camera.top = frustumSize / 2;
-            camera.bottom = frustumSize / -2;
-            camera.updateProjectionMatrix();
-            renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+        // --- CORE 3D LOGIC ---
+        function updateModel() {
+            // A more robust way to clear scenes and dispose of objects
+            const clearScene = (scene) => {
+                 while (scene.children.length > 0) {
+                    const child = scene.children[0];
+                    scene.remove(child);
+
+                    child.traverse(object => {
+                        if (object.geometry) object.geometry.dispose();
+                        if (object.material) {
+                            if (Array.isArray(object.material)) {
+                                object.material.forEach(material => material.dispose());
+                            } else {
+                                object.material.dispose();
+                            }
+                        }
+                    });
+                }
+            };
+            
+            clearScene(scene3D);
+            clearScene(scene2D);
+
+            // Manually clear the DOM elements for the CSS2D labels to prevent ghosting
+            const clearLabels = (renderer) => {
+                const domElement = renderer.domElement;
+                while (domElement.firstChild) {
+                    domElement.removeChild(domElement.firstChild);
+                }
+            };
+            clearLabels(labelRenderer3D);
+            clearLabels(labelRenderer2D);
+
+            // Re-add lights after clearing the scene
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene3D.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 1, 1);
+            scene3D.add(directionalLight);
+
+
+            if (design.length === 0) return;
+
+            // --- Generate Color Maps based on unique properties ---
+            const flatColors = [new THREE.Color(0x22d3ee), new THREE.Color(0x34d399), new THREE.Color(0xfbbf24), new THREE.Color(0xa78bfa), new THREE.Color(0x6ee7b7), new THREE.Color(0xf87171), new THREE.Color(0x4ade80)]; // cyan, emerald, amber, violet, green, red, lime
+            const bendColors = [new THREE.Color(0x818cf8), new THREE.Color(0xf472b6), new THREE.Color(0xfb7185), new THREE.Color(0x60a5fa), new THREE.Color(0xf0abfc), new THREE.Color(0x8b5cf6), new THREE.Color(0x0ea5e9)]; // indigo, pink, rose, blue, fuchsia, violet, sky
+
+            const flatColorMap = new Map();
+            let nextFlatColor = 0;
+            const bendColorMap = new Map();
+            let nextBendColor = 0;
+
+            design.forEach(segment => {
+                if (segment.type === 'flat') {
+                    if (!flatColorMap.has(segment.length)) {
+                        flatColorMap.set(segment.length, flatColors[nextFlatColor % flatColors.length]);
+                        nextFlatColor++;
+                    }
+                } else { // bend
+                    const key = `${segment.angle}_${segment.radius}`;
+                    if (!bendColorMap.has(key)) {
+                        bendColorMap.set(key, bendColors[nextBendColor % bendColors.length]);
+                        nextBendColor++;
+                    }
+                }
+            });
+            
+            // --- Corrected Vertex Manipulation ---
+            let totalLength = 0;
+            design.forEach(s => {
+                totalLength += s.type === 'flat' ? s.length : s.radius * Math.abs(s.angle * Math.PI / 180);
+            });
+            
+            if (totalLength === 0) return;
+
+            const planeWidth = 1; // Set to 1 inch wide
+            const segments = Math.max(200, Math.floor(totalLength * 15));
+            const planeGeom = new THREE.PlaneGeometry(totalLength, planeWidth, segments, 1);
+            const positions = planeGeom.attributes.position;
+            const colors = [];
+
+            for (let i = 0; i < positions.count; i++) {
+                const x_flat = positions.getX(i); // Position on the flat plane (-totalLength/2 to +totalLength/2)
+                const y_flat = positions.getY(i); // Width coordinate
+                
+                const distAlongStrip = x_flat + totalLength / 2;
+                
+                // These track the 'cursor' as we build the bent shape for each vertex
+                let currentPos = new THREE.Vector3();
+                let currentAngle = 0; // In radians
+                let traveledDist = 0;
+
+                // Find the segment this vertex belongs to and calculate its final 3D position
+                let currentSegment = null;
+                for (const segment of design) {
+                    const segmentLength = segment.type === 'flat' ? segment.length : segment.radius * Math.abs(segment.angle * Math.PI / 180);
+                    if (distAlongStrip <= traveledDist + segmentLength + 0.0001) {
+                        currentSegment = segment;
+                        const progress = (distAlongStrip - traveledDist) / segmentLength;
+                        
+                        if (segment.type === 'flat') {
+                            const dir = new THREE.Vector3(Math.cos(currentAngle), Math.sin(currentAngle), 0);
+                            currentPos.add(dir.multiplyScalar(progress * segmentLength));
+                        } else {
+                            if (segment.angle === 0) { // Handle zero-degree bends gracefully
+                                break; 
+                            }
+                            const radius = Math.max(0.001, segment.radius); // Use a tiny minimum radius to prevent visual glitches
+                            const angle = (segment.angle * segment.direction) * Math.PI / 180;
+                            // Correctly handle both positive (up) and negative (down) bends
+                            const normal_dir = Math.sign(angle);
+                            const normal = new THREE.Vector3(-Math.sin(currentAngle), Math.cos(currentAngle), 0);
+                            const center = new THREE.Vector3().addVectors(currentPos, normal.multiplyScalar(radius * normal_dir));
+                            
+                            const startArcAngle = currentAngle - (Math.PI / 2 * normal_dir);
+                            const vertexArcAngle = startArcAngle + (progress * angle);
+                            
+                            currentPos.x = center.x + radius * Math.cos(vertexArcAngle);
+                            currentPos.y = center.y + radius * Math.sin(vertexArcAngle);
+                        }
+                        break; 
+                    }
+                    
+                    // If not in this segment, move the cursor to the end of it and continue
+                    if (segment.type === 'flat') {
+                        const dir = new THREE.Vector3(Math.cos(currentAngle), Math.sin(currentAngle), 0);
+                        currentPos.add(dir.multiplyScalar(segmentLength));
+                    } else {
+                        if (segment.angle === 0) { // Handle zero-degree bends gracefully
+                            traveledDist += segmentLength;
+                            continue;
+                        }
+                         const radius = Math.max(0.001, segment.radius); // Use a tiny minimum radius to prevent visual glitches
+                         const angle = (segment.angle * segment.direction) * Math.PI / 180;
+                         // Correctly handle both positive (up) and negative (down) bends
+                        const normal_dir = Math.sign(angle);
+                        const normal = new THREE.Vector3(-Math.sin(currentAngle), Math.cos(currentAngle), 0);
+                        const center = new THREE.Vector3().addVectors(currentPos, normal.multiplyScalar(radius * normal_dir));
+                        
+                        const endArcAngle = (currentAngle - (Math.PI / 2 * normal_dir)) + angle;
+                        
+                        currentPos.x = center.x + radius * Math.cos(endArcAngle);
+                        currentPos.y = center.y + radius * Math.sin(endArcAngle);
+                        currentAngle += angle;
+                    }
+                    traveledDist += segmentLength;
+                }
+
+                // The bend happens on the XY plane (Z is depth), and the original width (y_flat) becomes the Z coordinate
+                positions.setXYZ(i, currentPos.x, currentPos.y, y_flat);
+
+                // Assign vertex color from the generated map
+                let color;
+                if (currentSegment.type === 'flat') {
+                    color = flatColorMap.get(currentSegment.length);
+                } else {
+                    const key = `${currentSegment.angle}_${currentSegment.radius}`;
+                    color = bendColorMap.get(key);
+                }
+                colors.push(color.r, color.g, color.b);
+            }
+            
+            planeGeom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            planeGeom.computeVertexNormals();
+            
+            const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+            const bentMesh = new THREE.Mesh(planeGeom, material);
+            
+            // --- Create a solid-looking object with thickness ---
+            // 1. Create the bottom surface by cloning and offsetting the top surface
+            const bottomGeom = planeGeom.clone();
+            const posBottom = bottomGeom.attributes.position;
+            const normBottom = bottomGeom.attributes.normal;
+            for (let i = 0; i < posBottom.count; i++) {
+                const p = new THREE.Vector3().fromBufferAttribute(posBottom, i);
+                const n = new THREE.Vector3().fromBufferAttribute(normBottom, i);
+                p.add(n.multiplyScalar(-materialThickness)); // Push inwards along the normal
+                posBottom.setXYZ(i, p.x, p.y, p.z);
+            }
+            const bottomMesh = new THREE.Mesh(bottomGeom, material);
+
+            // 2. Create the side walls by stitching the edges of the top and bottom surfaces
+            const sideGeom = new THREE.BufferGeometry();
+            const sideVertices = [];
+            const sideColors = [];
+            const posTop = planeGeom.attributes.position;
+            const colorTop = planeGeom.attributes.color;
+            const verticesPerRow = segments + 1;
+
+            // Stitch the two long edges
+            for (let i = 0; i < segments; i++) {
+                // Side 1 (top row of vertices in original plane)
+                const v1t = new THREE.Vector3().fromBufferAttribute(posTop, i);
+                const v2t = new THREE.Vector3().fromBufferAttribute(posTop, i + 1);
+                const v1b = new THREE.Vector3().fromBufferAttribute(posBottom, i);
+                const v2b = new THREE.Vector3().fromBufferAttribute(posBottom, i + 1);
+                sideVertices.push(...v1t.toArray(), ...v1b.toArray(), ...v2t.toArray());
+                sideVertices.push(...v1b.toArray(), ...v2b.toArray(), ...v2t.toArray());
+
+                // Side 2 (bottom row of vertices in original plane)
+                const i_other = i + verticesPerRow;
+                const v3t = new THREE.Vector3().fromBufferAttribute(posTop, i_other);
+                const v4t = new THREE.Vector3().fromBufferAttribute(posTop, i_other + 1);
+                const v3b = new THREE.Vector3().fromBufferAttribute(posBottom, i_other);
+                const v4b = new THREE.Vector3().fromBufferAttribute(posBottom, i_other + 1);
+                sideVertices.push(...v3t.toArray(), ...v4t.toArray(), ...v3b.toArray());
+                sideVertices.push(...v3b.toArray(), ...v4t.toArray(), ...v4b.toArray());
+                
+                // Add colors for all 12 new vertices
+                const c1 = new THREE.Color().fromBufferAttribute(colorTop, i);
+                const c2 = new THREE.Color().fromBufferAttribute(colorTop, i_other);
+                for (let j = 0; j < 6; j++) sideColors.push(c1.r, c1.g, c1.b);
+                for (let j = 0; j < 6; j++) sideColors.push(c2.r, c2.g, c2.b);
+            }
+
+            // End Caps
+            const sc_v1 = new THREE.Vector3().fromBufferAttribute(posTop, 0);
+            const sc_v2 = new THREE.Vector3().fromBufferAttribute(posTop, verticesPerRow);
+            const sc_v3 = new THREE.Vector3().fromBufferAttribute(posBottom, 0);
+            const sc_v4 = new THREE.Vector3().fromBufferAttribute(posBottom, verticesPerRow);
+            sideVertices.push(...sc_v1.toArray(), ...sc_v2.toArray(), ...sc_v3.toArray());
+            sideVertices.push(...sc_v2.toArray(), ...sc_v4.toArray(), ...sc_v3.toArray());
+
+            const ec_v1 = new THREE.Vector3().fromBufferAttribute(posTop, segments);
+            const ec_v2 = new THREE.Vector3().fromBufferAttribute(posTop, verticesPerRow + segments);
+            const ec_v3 = new THREE.Vector3().fromBufferAttribute(posBottom, segments);
+            const ec_v4 = new THREE.Vector3().fromBufferAttribute(posBottom, verticesPerRow + segments);
+            sideVertices.push(...ec_v1.toArray(), ...ec_v3.toArray(), ...ec_v2.toArray());
+            sideVertices.push(...ec_v2.toArray(), ...ec_v3.toArray(), ...ec_v4.toArray());
+            
+            const startColor = new THREE.Color().fromBufferAttribute(colorTop, 0);
+            const endColor = new THREE.Color().fromBufferAttribute(colorTop, segments);
+            for (let j = 0; j < 6; j++) sideColors.push(startColor.r, startColor.g, startColor.b);
+            for (let j = 0; j < 6; j++) sideColors.push(endColor.r, endColor.g, endColor.b);
+
+
+            sideGeom.setAttribute('position', new THREE.Float32BufferAttribute(sideVertices, 3));
+            sideGeom.setAttribute('color', new THREE.Float32BufferAttribute(sideColors, 3));
+            sideGeom.computeVertexNormals();
+            const sideMesh = new THREE.Mesh(sideGeom, material);
+
+            const finalGroup = new THREE.Group();
+            finalGroup.add(bentMesh, bottomMesh, sideMesh);
+            
+            // Center the model horizontally and place it on top of the grid
+            const box = new THREE.Box3().setFromObject(finalGroup);
+            const center = box.getCenter(new THREE.Vector3());
+            const offset = new THREE.Vector3(-center.x, -box.min.y, -center.z);
+            finalGroup.position.add(offset);
+            
+            scene3D.add(finalGroup);
+
+            // Update orbit controls to target the new center of the model
+            controls.target.set(0, center.y - box.min.y, 0);
+
+
+            // --- Generate 2D Model ---
+            // 1. First, calculate the true lengths of each segment on the flat pattern
+            const T = parseFloat(thicknessInput.value) || 0;
+            const K = parseFloat(kFactorInput.value) || 0;
+            const flatPatternSegments = [];
+            let trueTotalLength = 0;
+
+            design.forEach((segment, index) => {
+                if (segment.type === 'flat') {
+                    let trueFlatLength = segment.length;
+                    if (index > 0 && design[index - 1].type === 'bend') {
+                        const prevBend = design[index-1];
+                        const R = prevBend.radius;
+                        const A_rad = Math.abs(prevBend.angle * (Math.PI / 180));
+                        trueFlatLength -= Math.tan(A_rad / 2) * (R + T);
+                    }
+                    if (index < design.length - 1 && design[index + 1].type === 'bend') {
+                        const nextBend = design[index+1];
+                        const R = nextBend.radius;
+                        const A_rad = Math.abs(nextBend.angle * (Math.PI / 180));
+                        trueFlatLength -= Math.tan(A_rad / 2) * (R + T);
+                    }
+                    trueFlatLength = Math.max(0, trueFlatLength); // Prevent negative length
+                    flatPatternSegments.push({ type: 'flat', length: trueFlatLength, original: segment });
+                    trueTotalLength += trueFlatLength;
+                } else { // bend
+                    const R = segment.radius;
+                    const A_rad = Math.abs(segment.angle * (Math.PI / 180));
+                    const bendAllowance = A_rad * (R + K * T);
+                    flatPatternSegments.push({ type: 'bend', length: bendAllowance, original: segment });
+                    trueTotalLength += bendAllowance;
+                }
+            });
+
+            // A simplified view that shows the sequence and colors, with different widths for flats and bends.
+            const flatViewWidth = 4;
+            const bendViewWidth = 2; // Bends are shorter for better visual representation
+            const segmentViewHeight = 2.5;
+            
+            let totalViewWidth = 0;
+            design.forEach(segment => {
+                totalViewWidth += (segment.type === 'flat' ? flatViewWidth : bendViewWidth);
+            });
+
+            let currentX = -totalViewWidth / 2;
+            let flatIndex = 1;
+            let bendIndex = 1;
+
+            // --- Generate Dimension Table ---
+            let tableHTML = `<table class="w-full text-sm text-left">
+                                <thead class="text-xs text-gray-400 uppercase">
+                                    <tr><th scope="col" class="px-2 py-1">ID</th><th scope="col" class="px-2 py-1">Type</th><th scope="col" class="px-2 py-1">Details</th></tr>
+                                </thead><tbody>`;
+
+            flatPatternSegments.forEach((segment, index) => {
+                const currentSegmentWidth = segment.original.type === 'flat' ? flatViewWidth : bendViewWidth;
+                const geom = new THREE.PlaneGeometry(currentSegmentWidth - 0.1, segmentViewHeight); // a little gap
+                let color;
+                let labelText = '';
+
+                if (segment.original.type === 'flat') {
+                    color = flatColorMap.get(segment.original.length);
+                    labelText = `L${flatIndex++}`;
+                     tableHTML += `<tr class="border-t border-gray-600"><td class="px-2 py-1 font-bold">${labelText}</td><td class="px-2 py-1">Flat</td><td class="px-2 py-1">${segment.length.toFixed(3)}"</td></tr>`;
+                } else {
+                    const key = `${segment.original.angle}_${segment.original.radius}`;
+                    color = bendColorMap.get(key);
+                    labelText = `B${bendIndex++}`;
+                    const directionText = segment.original.direction === 1 ? 'Up' : 'Down';
+                    tableHTML += `<tr class="border-t border-gray-600"><td class="px-2 py-1 font-bold">${labelText}</td><td class="px-2 py-1">BA</td><td class="px-2 py-1">${segment.length.toFixed(3)}"<br><span class="text-xs text-gray-400">(${segment.original.angle}° ${directionText} @ R${segment.original.radius.toFixed(3)})</span></td></tr>`;
+                }
+
+                const material2D = new THREE.MeshBasicMaterial({ color: color });
+                const mesh = new THREE.Mesh(geom, material2D);
+                mesh.position.x = currentX + currentSegmentWidth / 2;
+                scene2D.add(mesh);
+                
+                // Add label
+                const label = createDimensionLabel2D(labelText, new THREE.Vector3(mesh.position.x, 0, 0.1));
+                scene2D.add(label);
+                
+                currentX += currentSegmentWidth;
+            });
+            
+            tableHTML += `</tbody></table>`;
+            dimensionTableContainer.innerHTML = tableHTML;
+
+            // Adjust 2D camera
+            const padding = 2;
+            camera2D.left = -totalViewWidth/2 - padding;
+            camera2D.right = totalViewWidth/2 + padding;
+            camera2D.top = segmentViewHeight/2 + padding;
+            camera2D.bottom = -segmentViewHeight/2 - padding;
+            camera2D.updateProjectionMatrix();
         }
-        window.addEventListener('resize', onWindowResize, false);
+
+        function createDimensionLabel2D(text, position) {
+            const div = document.createElement('div');
+            div.className = 'text-black text-lg font-bold';
+            div.textContent = text;
+            const label = new CSS2DObject(div);
+            label.position.copy(position);
+            return label;
+        }
         
+        // --- CALCULATIONS ---
+        function updateCalculations() {
+            const T = parseFloat(thicknessInput.value) || 0;
+            const K = parseFloat(kFactorInput.value) || 0;
+            
+            let outsideDimSum = 0;
+            let bendDeductionSum = 0;
+
+            design.forEach(segment => {
+                if (segment.type === 'flat') {
+                    outsideDimSum += segment.length;
+                } else if (segment.type === 'bend') {
+                    const R = segment.radius;
+                    const A_rad = Math.abs(segment.angle * (Math.PI / 180));
+                    
+                    // Bend Allowance (BA)
+                    const bendAllowance = A_rad * (R + K * T);
+
+                    // Outside Setback (OSSB)
+                    const outsideSetback = Math.tan(A_rad / 2) * (R + T);
+                    
+                    // Bend Deduction (BD) = 2 * OSSB - BA
+                    const bendDeduction = (2 * outsideSetback) - bendAllowance;
+                    
+                    bendDeductionSum += bendDeduction;
+                }
+            });
+
+            const finalCutLength = outsideDimSum - bendDeductionSum;
+
+            cutLengthOutput.textContent = finalCutLength.toFixed(3) + ' in';
+        }
+
+        // --- RENDER LOOP ---
         function animate() {
             requestAnimationFrame(animate);
             controls.update();
-            renderer.render(scene, camera);
+
+            const { width, height } = canvasContainer.getBoundingClientRect();
+            
+            if (is2dVisible) {
+                // Render 3D scene (left half)
+                renderer.setViewport(0, 0, width / 2, height);
+                renderer.setScissor(0, 0, width / 2, height);
+                renderer.setClearColor(0x111827);
+                camera3D.aspect = (width / 2) / height;
+                camera3D.updateProjectionMatrix();
+                renderer.render(scene3D, camera3D);
+                labelRenderer3D.render(scene3D, camera3D);
+
+                // Render 2D scene (right half)
+                renderer.setViewport(width / 2, 0, width / 2, height);
+                renderer.setScissor(width / 2, 0, width / 2, height);
+                renderer.setClearColor(0x1F2937);
+                renderer.render(scene2D, camera2D);
+                labelRenderer2D.render(scene2D, camera2D);
+            } else {
+                // Render 3D scene (full view)
+                renderer.setViewport(0, 0, width, height);
+                renderer.setScissor(0, 0, width, height);
+                renderer.setClearColor(0x111827);
+                camera3D.aspect = width / height;
+                camera3D.updateProjectionMatrix();
+                renderer.render(scene3D, camera3D);
+                labelRenderer3D.render(scene3D, camera3D);
+            }
         }
 
-        init3D();
-        update();
+        // --- RESIZE HANDLER ---
+        function onWindowResize() {
+            const { width, height } = canvasContainer.getBoundingClientRect();
+            renderer.setSize(width, height);
+
+            if (is2dVisible) {
+                // 3D View
+                camera3D.aspect = (width / 2) / height;
+                labelRenderer3D.setSize(width / 2, height);
+                labelRenderer3D.domElement.style.left = '0px';
+
+                // 2D View - This is the key fix for alignment
+                labelRenderer2D.setSize(width / 2, height);
+                labelRenderer2D.domElement.style.left = `${width / 2}px`;
+            } else {
+                // Full 3D View
+                camera3D.aspect = width / height;
+                labelRenderer3D.setSize(width, height);
+                labelRenderer3D.domElement.style.left = '0px';
+                labelRenderer2D.domElement.style.left = `${width}px`; // Move offscreen
+            }
+            camera3D.updateProjectionMatrix();
+            // 2D camera aspect is handled by setting left/right manually
+        }
+
+        function toggle2dView() {
+            is2dVisible = !is2dVisible;
+            onWindowResize(); // Immediately update aspect ratios
+        }
+
+        init();
     </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
